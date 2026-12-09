@@ -1,4 +1,4 @@
-const { UniqueConstraintError } = require('sequelize')
+const { UniqueConstraintError, ForeignKeyConstraintError } = require('sequelize')
 const AppError = require('../utils/appError')
 
 const notFound = (req, res, next) => {
@@ -20,6 +20,14 @@ const errorHandler = (err, req, res, next) => {
             success: false,
             message: 'Data sudah terdaftar',
             errors: err.errors.map((e) => ({ field: e.path, message: `${e.path} sudah digunakan` })),
+        })
+    }
+
+    // Pengaman jika ada data terkait yang lolos dari pengecekan di service.
+    if (err instanceof ForeignKeyConstraintError) {
+        return res.status(409).json({
+            success: false,
+            message: 'Data tidak dapat diproses karena masih terhubung dengan data lain',
         })
     }
 
