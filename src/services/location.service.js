@@ -1,4 +1,5 @@
-const { Location, ProductVariant, Product } = require('../models')
+const { Op } = require('sequelize')
+const { Location, ProductVariant } = require('../models')
 const AppError = require('../utils/appError')
 
 const findLocationOrFail = async (id, options = {}) => {
@@ -9,13 +10,26 @@ const findLocationOrFail = async (id, options = {}) => {
     return location
 }
 
-const findExistingLocation = async (rackCode) => {
+// Menolak kode rak yang sudah dipakai lokasi lain.
+// excludeId diisi saat update, agar lokasi yang sedang diubah tidak dianggap duplikat dirinya sendiri.
+const findExistingLocation = async (rackCode, excludeId = null) => {
+    // Lokasi tanpa kode rak tidak dianggap duplikat satu sama lain.
+    if (!rackCode) return
+
+    const where = { rackCode }
+    if (excludeId !== null) {
+        where.id = { [Op.ne]: excludeId }
+    }
+
     const existingLocation = await Location.findOne({
-        where: { rackCode }
+        where,
+        attributes: ['id']
     })
 
     if (existingLocation) {
-        throw new AppError(409, 'Data sudah terdaftar')
+        throw new AppError(409, 'Data sudah terdaftar', [
+            { field: 'rackCode', message: 'Kode rak sudah digunakan' },
+        ])
     }
 }
 
@@ -28,19 +42,14 @@ const listLocations = async ({ page, limit }) => {
 
     return {
         locations: rows,
-        meta: { page, limit, total: count, totalPages: Math.ceil(count / limit) },
+        meta: {
+            page,
+            limit,
+            total: count,
+            totalPages: Math.ceil(count / limit)
+        }
     }
 }
-
-// Detail lokasi beserta varian produk yang disimpan di rak tersebut.
-const getLocationById = (id) => findLocationOrFail(id, {
-    include: [{
-        model: ProductVariant,
-        as: 'productVariants',
-        include: [{ model: Product, as: 'product' }],
-    }],
-    order: [[{ model: ProductVariant, as: 'productVariants' }, 'id', 'ASC']],
-})
 
 const createLocation = async ({ rackCode = null, description = null }) => {
     await findExistingLocation(rackCode)
@@ -51,18 +60,19 @@ const createLocation = async ({ rackCode = null, description = null }) => {
 const updateLocation = async (id, data) => {
     const location = await findLocationOrFail(id)
 
-    
+
     const next = {
         rackCode: data.rackCode !== undefined ? data.rackCode : location.rackCode,
         description: data.description !== undefined ? data.description : location.description,
     }
-    if (!next.rackCode && !next.description) {
+    // Pengaman untuk data lama yang mungkin belum punya kode rak: kode rak wajib ada setelah diubah.
+    if (!next.rackCode) {
         throw new AppError(400, 'Data tidak valid', [
-            { field: 'rackCode', message: 'Kode rak atau deskripsi wajib diisi' },
+            { field: 'rackCode', message: 'Kode rak wajib diisi' },
         ])
     }
-    
-    await findExistingLocation(next.rackCode)
+
+    await findExistingLocation(next.rackCode, location.id)
 
     await location.update(next)
     return location
@@ -72,7 +82,12 @@ const deleteLocation = async (id) => {
     const location = await findLocationOrFail(id)
 
     // product_variants.location_id memakai FK tanpa ON DELETE CASCADE.
-    const variantCount = await ProductVariant.count({ where: { locationId: id } })
+    const variantCount = await ProductVariant.count({
+        where: {
+            locationId: id
+        }
+    })
+    
     if (variantCount > 0) {
         throw new AppError(409, `Lokasi tidak dapat dihapus karena masih dipakai oleh ${variantCount} varian produk`)
     }
@@ -80,4 +95,4 @@ const deleteLocation = async (id) => {
     await location.destroy()
 }
 
-module.exports = { listLocations, getLocationById, createLocation, updateLocation, deleteLocation }
+module.exports = { listLocations, createLocation, updateLocation, deleteLocation }

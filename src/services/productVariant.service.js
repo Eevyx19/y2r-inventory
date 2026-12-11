@@ -1,12 +1,15 @@
+const { Op } = require('sequelize')
 const {
     Product,
     ProductVariant,
     Location,
+    MotorType,
     StockInItem,
     StockOutItem,
     ProductCompatibility,
 } = require('../models')
 const AppError = require('../utils/appError')
+const escapeLike = require('../utils/escapeLike')
 
 const ensureProductExists = async (productId) => {
     const product = await Product.findByPk(productId, { attributes: ['id'] })
@@ -27,21 +30,44 @@ const ensureLocationExists = async (locationId) => {
 // Varian hanya ditemukan jika memang milik produk di URL.
 const findVariantOrFail = async (productId, id, options = {}) => {
     await ensureProductExists(productId)
-    const variant = await ProductVariant.findOne({ where: { id, productId }, ...options })
+    const variant = await ProductVariant.findOne({
+        where: {
+            id, productId
+        }, ...options
+    })
+
     if (!variant) {
         throw new AppError(404, 'Varian tidak ditemukan pada produk ini')
     }
     return variant
 }
 
-const withLocation = { include: [{ model: Location, as: 'location' }] }
-
 const listVariants = async (productId, { page, limit }) => {
     await ensureProductExists(productId)
 
     const { count, rows } = await ProductVariant.findAndCountAll({
-        where: { productId },
-        ...withLocation,
+        attributes: [
+            'id',
+            'brand',
+            'specification',
+            'stock',
+            'minimumStock',
+            'sellingPrice',
+            'createdAt',
+            'updatedAt'
+        ],
+        where: {
+            productId
+        },
+        include: [
+            { model: Location, as: 'location', attributes: ['id', 'rackCode', 'description'] },
+            { model: Product, as: 'product', attributes: ['id', 'name'] },
+            {
+                model: MotorType, as: 'motorTypes', attributes: ['id', 'model', 'engineCode'], through: {
+                    attributes: [],
+                }, required: true
+            }
+        ],
         order: [['id', 'ASC']],
         limit,
         offset: (page - 1) * limit,
@@ -53,7 +79,63 @@ const listVariants = async (productId, { page, limit }) => {
     }
 }
 
-const getVariant = (productId, id) => findVariantOrFail(productId, id, withLocation)
+// List varian dari semua produk, untuk halaman daftar varian.
+// Setiap baris membawa productId dan nama produk, agar frontend bisa membuka
+// detail varian di /products/:productId/variants/:id.
+const listAllVariants = async ({ page, limit, search }) => {
+    const pattern = search && `%${escapeLike(search)}%`
+    const where = search ? {
+        [Op.or]: [
+            { brand: { [Op.like]: pattern } },
+            { specification: { [Op.like]: pattern } },
+            // Mencari di kolom tabel products lewat include 'product'.
+            { '$product.name$': { [Op.like]: pattern } },
+        ],
+    } : {}
+
+    const { count, rows } = await ProductVariant.findAndCountAll({
+        attributes: [
+            'id',
+            'brand',
+            'specification',
+            'stock',
+            'minimumStock',
+            'sellingPrice',
+            'createdAt',
+            'updatedAt'
+        ],
+        where,
+        include: [
+            { model: Product, as: 'product', attributes: ['id', 'name'] },
+            { model: Location, as: 'location', attributes: ['id', 'rackCode'] }
+        ],
+        order: [['id', 'ASC']],
+        limit,
+        offset: (page - 1) * limit,
+        // Diperlukan agar filter '$product.name$' bisa dipakai bersama limit/offset.
+        subQuery: false,
+    })
+
+    return {
+        variants: rows,
+        meta: {
+            page,
+            limit,
+            total: count,
+            totalPages: Math.ceil(count / limit)
+        },
+    }
+}
+
+// Detail varian beserta lokasi dan tipe motor yang cocok.
+const getVariant = (productId, id) => findVariantOrFail(productId, id, {
+    include: [
+        { model: Location, as: 'location' },
+        // Kolom tabel penghubung (product_compatibilities) tidak perlu ikut di response.
+        { model: MotorType, as: 'motorTypes', through: { attributes: [] } },
+    ],
+    order: [[{ model: MotorType, as: 'motorTypes' }, 'id', 'ASC']],
+})
 
 const createVariant = async (productId, data) => {
     await ensureProductExists(productId)
@@ -106,4 +188,4 @@ const deleteVariant = async (productId, id) => {
     await variant.destroy()
 }
 
-module.exports = { listVariants, getVariant, createVariant, updateVariant, deleteVariant }
+module.exports = { listVariants, listAllVariants, getVariant, createVariant, updateVariant, deleteVariant, findVariantOrFail }

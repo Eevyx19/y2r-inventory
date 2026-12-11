@@ -16,7 +16,6 @@ router.use(authenticate)
 
 // Admin dan staff boleh melihat.
 router.get('/', authorize('admin', 'staff'), validate(listLocationsQuerySchema, 'query'), locationController.listLocations)
-router.get('/:id', authorize('admin', 'staff'), validate(locationIdParamSchema, 'params'), locationController.getLocation)
 
 // Hanya admin yang boleh membuat, mengubah, dan menghapus.
 router.post('/', authorize('admin'), validate(createLocationSchema), locationController.createLocation)

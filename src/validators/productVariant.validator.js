@@ -1,5 +1,5 @@
 const { z } = require('zod')
-const { idParam, idBody, paginationQuery, nullableText, requireAtLeastOneField } = require('./common.validator')
+const { idParam, idBody, paginationQuery, searchQuery, nullableText, requireAtLeastOneField } = require('./common.validator')
 
 const MAX_UNSIGNED_INT = 4294967295
 // DECIMAL(15,2): maksimal 13 digit sebelum koma dan 2 digit sesudah koma.
@@ -16,11 +16,18 @@ const variantParamSchema = z.object({
 
 const listVariantsQuerySchema = z.object(paginationQuery)
 
+// List semua varian tanpa melalui produk. search mencari di merek, spesifikasi, dan nama produk.
+const listAllVariantsQuerySchema = z.object({
+    ...paginationQuery,
+    search: searchQuery,
+})
+
 const variantFields = {
     locationId: idBody('lokasi'),
     brand: z
         .string({ error: 'Merek wajib diisi' })
         .trim()
+        .toLowerCase()
         .min(1, 'Merek wajib diisi')
         .max(50, 'Merek maksimal 50 karakter'),
     specification: nullableText(50, 'Spesifikasi'),
@@ -64,6 +71,7 @@ module.exports = {
     productParamSchema,
     variantParamSchema,
     listVariantsQuerySchema,
+    listAllVariantsQuerySchema,
     createVariantSchema,
     updateVariantSchema,
 }

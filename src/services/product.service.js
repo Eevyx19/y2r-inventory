@@ -1,5 +1,5 @@
 const { Op } = require('sequelize')
-const { Product, ProductVariant, Location } = require('../models')
+const { Product, ProductVariant } = require('../models')
 const AppError = require('../utils/appError')
 const escapeLike = require('../utils/escapeLike')
 
@@ -9,6 +9,28 @@ const findProductOrFail = async (id, options = {}) => {
         throw new AppError(404, 'Produk tidak ditemukan')
     }
     return product
+}
+
+const findExistingProduct = async (name, excludeId = null) => {
+    if (!name) return
+
+    const where = { name }
+
+    if (excludeId !== null) {
+        where.id = { [Op.ne]: excludeId }
+    }
+
+    const existingProduct = await Product.findOne({
+        where,
+        attributes: ['id']
+    })
+
+    if (existingProduct) {
+        throw new AppError(409, 'Data sudah terdaftar', [{
+            field: 'name',
+            message: 'Nama produk sudah digunakan'
+        }])
+    }
 }
 
 const listProducts = async ({ page, limit, search }) => {
@@ -32,32 +54,16 @@ const listProducts = async ({ page, limit, search }) => {
     }
 }
 
-const getProductById = (id) => findProductOrFail(id, {
-    include: [
-        {
-            model: ProductVariant,
-            as: 'variants',
-            include: [
-                {
-                    model: Location, as: 'location'
-                }
-            ],
-        }
-    ],
-    order: [
-        [
-            {
-                model: ProductVariant,
-                as: 'variants'
-            }, 'id', 'ASC'
-        ]
-    ],
-})
-
-const createProduct = ({ name }) => Product.create({ name })
+const createProduct = async ({ name }) => {
+    await findExistingProduct(name)
+    return Product.create({ name })
+}
 
 const updateProduct = async (id, { name }) => {
     const product = await findProductOrFail(id)
+    if (name !== undefined) {
+        await findExistingProduct(name, id)
+    }
     await product.update({ name })
     return product
 }
@@ -75,4 +81,4 @@ const deleteProduct = async (id) => {
     await product.destroy()
 }
 
-module.exports = { listProducts, getProductById, createProduct, updateProduct, deleteProduct }
+module.exports = { listProducts, createProduct, updateProduct, deleteProduct }

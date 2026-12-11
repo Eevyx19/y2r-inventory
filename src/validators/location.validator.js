@@ -8,20 +8,23 @@ const locationIdParamSchema = z.object({
 const listLocationsQuerySchema = z.object(paginationQuery)
 
 const locationFields = {
-    rackCode: nullableText(50, 'Kode rak'),
-    // Kolom TEXT di MySQL menampung maksimal 65.535 byte.
+    // Kode rak selalu wajib, baik saat membuat maupun mengubah lokasi. Tidak boleh kosong atau null.
+    rackCode: z
+        .string({ error: 'Kode rak wajib diisi' })
+        .trim()
+        .toLowerCase()
+        .min(1, 'Kode rak wajib diisi')
+        .max(50, 'Kode rak maksimal 50 karakter'),
+    // Kolom TEXT di MySQL menampung maksimal 65.535 byte. Deskripsi boleh dikosongkan.
     description: nullableText(65535, 'Deskripsi'),
 }
 
-// Kedua kolom boleh null di database, tetapi lokasi tanpa kode rak dan tanpa deskripsi tidak berguna.
 const createLocationSchema = z.object({
     rackCode: locationFields.rackCode,
     description: locationFields.description.optional(),
-}).refine((data) => Boolean(data.rackCode), {
-    message: 'Kode rak atau deskripsi wajib diisi',
-    path: ['rackCode'],
 })
 
+// rackCode boleh tidak dikirim (nilai lama dipertahankan), tetapi jika dikirim tidak boleh kosong atau null.
 const updateLocationSchema = requireAtLeastOneField(z.object({
     rackCode: locationFields.rackCode.optional(),
     description: locationFields.description.optional(),

@@ -5,11 +5,6 @@ const listLocations = async (req, res) => {
     res.status(200).json({ success: true, message: 'Daftar lokasi', data: locations, meta })
 }
 
-const getLocation = async (req, res) => {
-    const location = await locationService.getLocationById(req.validated.params.id)
-    res.status(200).json({ success: true, message: 'Detail lokasi', data: location })
-}
-
 const createLocation = async (req, res) => {
     const location = await locationService.createLocation(req.validated.body)
     res.status(201).json({ success: true, message: 'Lokasi berhasil dibuat', data: location })
@@ -25,4 +20,4 @@ const deleteLocation = async (req, res) => {
     res.status(200).json({ success: true, message: 'Lokasi berhasil dihapus' })
 }
 
-module.exports = { listLocations, getLocation, createLocation, updateLocation, deleteLocation }
+module.exports = { listLocations, createLocation, updateLocation, deleteLocation }

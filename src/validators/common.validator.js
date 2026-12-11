@@ -23,6 +23,7 @@ const searchQuery = z.string().trim().max(255, 'Pencarian maksimal 255 karakter'
 const nullableText = (max, label) => z
     .string({ error: `${label} harus berupa teks` })
     .trim()
+    .toLowerCase()
     .max(max, `${label} maksimal ${max} karakter`)
     .nullable()
     .transform((value) => (value === '' ? null : value))

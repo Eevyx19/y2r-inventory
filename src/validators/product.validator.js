@@ -17,6 +17,7 @@ const productBodySchema = z.object({
     name: z
         .string({ error: 'Nama produk wajib diisi' })
         .trim()
+        .toLowerCase()
         .min(1, 'Nama produk wajib diisi')
         .max(255, 'Nama produk maksimal 255 karakter'),
 })

@@ -5,6 +5,11 @@ const listVariants = async (req, res) => {
     res.status(200).json({ success: true, message: 'Daftar varian produk', data: variants, meta })
 }
 
+const listAllVariants = async (req, res) => {
+    const { variants, meta } = await variantService.listAllVariants(req.validated.query)
+    res.status(200).json({ success: true, message: 'Daftar semua varian produk', data: variants, meta })
+}
+
 const getVariant = async (req, res) => {
     const { productId, id } = req.validated.params
     const variant = await variantService.getVariant(productId, id)
@@ -28,4 +33,4 @@ const deleteVariant = async (req, res) => {
     res.status(200).json({ success: true, message: 'Varian produk berhasil dihapus' })
 }
 
-module.exports = { listVariants, getVariant, createVariant, updateVariant, deleteVariant }
+module.exports = { listVariants, listAllVariants, getVariant, createVariant, updateVariant, deleteVariant }

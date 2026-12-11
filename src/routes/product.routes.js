@@ -20,7 +20,6 @@ router.use('/:productId/variants', variantRoutes)
 
 // Admin dan staff boleh melihat.
 router.get('/', authorize('admin', 'staff'), validate(listProductsQuerySchema, 'query'), productController.listProducts)
-router.get('/:id', authorize('admin', 'staff'), validate(productIdParamSchema, 'params'), productController.getProduct)
 
 // Hanya admin yang boleh membuat, mengubah, dan menghapus.
 router.post('/', authorize('admin'), validate(createProductSchema), productController.createProduct)
